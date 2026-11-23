@@ -1,8 +1,8 @@
-# dsh-plugin-hub bundle patch —— 插件商店本体 + 21 个内建插件，一次插入。
+# dsh-plugin-hub bundle patch —— 插件商店本体 + 22 个内建插件，一次插入。
 #
 # ── 组织方式与 DSH 本体一致 ─────────────────────────────────────────────────
 # `@deepseek-ai/dsh-base` 一个包、一次发布，但 patch 里排了 60+ 个具名条目。
-# hub 照这个来：**一个 npm 包、一次发布**，内部由 21 个具名插件组成，各占一行。
+# hub 照这个来：**一个 npm 包、一次发布**，内部由 22 个具名插件组成，各占一行。
 # 行名称支持包子路径，所以内建插件都从同一个包里取：
 #   dsh-plugin-hub/extensions/security  →  lib/extensions/security.js
 # 因此「设置 → 插件」清单页里 hub 会展开成 22 行，每行可单独看到加载状态。
@@ -71,10 +71,14 @@
     - id: hub-ext-changelog
       name: dsh-plugin-hub/extensions/changelog
 
-    # ══ 洞察与内容 insight（6）═══════════════════════════════════════════════
+    # ══ 洞察与内容 insight（7）═══════════════════════════════════════════════
     # 对话视图的「用量」tab 由本包 client 半边按同一开关注册。
     - id: hub-ext-usage
       name: dsh-plugin-hub/extensions/usage
+
+    # quota_status 工具 + 商店「额度分配」tab（与 usage 同一份数据口径）。
+    - id: hub-ext-quota
+      name: dsh-plugin-hub/extensions/quota
 
     - id: hub-ext-health
       name: dsh-plugin-hub/extensions/health

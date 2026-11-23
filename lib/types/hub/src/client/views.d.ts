@@ -15,7 +15,7 @@ interface DetailProps {
     gates?: Record<string, boolean>;
 }
 export declare function Detail({ api, packageName, onBack, onChanged, t, gates }: DetailProps): ReactNode;
-export type StoreView = 'discover' | 'certified' | 'modpack' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings';
+export type StoreView = 'discover' | 'certified' | 'modpack' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings' | 'quota';
 export declare function StoreViewBody({ view, api, onOpen, onChanged, t }: {
     view: StoreView;
     api: RemoteApi;

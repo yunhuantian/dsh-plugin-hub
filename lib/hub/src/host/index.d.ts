@@ -134,6 +134,14 @@ export declare class PluginStoreService extends TypertRemoteService {
     skillUninstall(name: string, actorRaw: string): Promise<Record<string, unknown>>;
     /** Locally installed skills (from $DSH_HOME/skills + ~/.agents/skills). */
     skillInstalled(): Promise<Array<Record<string, unknown>>>;
+    /** 额度分配一览：每条带上「按现价估算」的已花 / 剩余 / 状态。 */
+    quotaList(): Promise<Record<string, unknown>>;
+    /** 可选会话清单（额度分配的选择器数据）：全部有 token 数据的会话。 */
+    quotaSessionOptions(): Promise<Record<string, unknown>>;
+    /** 设置 / 修改一个会话的美元额度。 */
+    quotaSet(sessionId: string, budgetUsd: number, label?: string): Promise<Record<string, unknown>>;
+    /** 移除一个会话的额度分配（只删记录，不动会话本身）。 */
+    quotaRemove(sessionId: string): Promise<Record<string, unknown>>;
     /** dsh-bench 跑分（独立项目产出，按插件名索引；报告缺失/失败优雅降级）。 */
     bench(packageName: string): Promise<Record<string, unknown>>;
     /** 在 dsh 内触发「立即跑分」：调用 dsh-bench CLI 现场跑 Mock（零 token）。 */

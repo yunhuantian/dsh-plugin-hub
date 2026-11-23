@@ -95,6 +95,10 @@
       "types": "./lib/hub/src/extensions/usage.d.ts",
       "default": "./lib/hub/src/extensions/usage.js"
     },
+    "./extensions/quota": {
+      "types": "./lib/hub/src/extensions/quota.d.ts",
+      "default": "./lib/hub/src/extensions/quota.js"
+    },
     "./extensions/health": {
       "types": "./lib/hub-health/src/index.d.ts",
       "default": "./lib/hub-health/src/index.js"

@@ -471,6 +471,37 @@ export const descriptors = [
   descriptor('skillInstalled', [], z.array(z.object({
     name: z.string(), dir: z.string(), description: z.string(), version: z.string(),
   }).readonly()).readonly()),
+  /** 用量分配一览（spentUsd 为按现价表的估算值；status: ok/near/exceeded/unknown）。 */
+  descriptor('quotaList', [], z.object({
+    currentPriceVersion: z.string(),
+    items: z.array(z.object({
+      sessionId: z.string(), label: z.string(), budgetUsd: z.number(),
+      createdAt: z.string(), updatedAt: z.string(),
+      title: z.string().nullable(), lastPromptAt: z.number(),
+      spentUsd: z.number().nullable(), model: z.string().nullable(),
+      totals: z.object({
+        uncachedInput: z.number(), cacheRead: z.number(), cacheWrite: z.number(), output: z.number(),
+      }).nullable(),
+      status: z.enum(['ok', 'near', 'exceeded', 'unknown']),
+    }).readonly()).readonly(),
+  })),
+  /** 额度分配选择器的会话清单（含未分配的；estimatedUsd 同为现价估算）。 */
+  descriptor('quotaSessionOptions', [], z.object({
+    currentPriceVersion: z.string(),
+    items: z.array(z.object({
+      sessionId: z.string(), title: z.string(), model: z.string().nullable(),
+      lastPromptAt: z.number(), estimatedUsd: z.number().nullable(),
+      allocated: z.boolean(), tokens: z.number(),
+    }).readonly()).readonly(),
+  })),
+  /** 设置 / 修改一个会话的美元额度（label 缺省时 host 取会话标题）。 */
+  descriptor('quotaSet', [
+    parameter('sessionId', z.string()),
+    parameter('budgetUsd', z.number()),
+    parameter('label', z.string().nullish()),
+  ], opResult),
+  /** 移除一个会话的额度分配。 */
+  descriptor('quotaRemove', [parameter('sessionId', z.string())], opResult),
   descriptor('bench', [parameter('packageName', z.string())], z.object({
     found: z.boolean(),
     updatedAt: z.string().nullable(),

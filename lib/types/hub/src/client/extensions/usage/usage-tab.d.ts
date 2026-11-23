@@ -68,7 +68,7 @@ interface UsageTabProps {
         outputTokens: number;
         cacheReadTokens: number;
         cacheWriteTokens: number;
-    } | null;
+    } | null | undefined;
     sessionId: SessionId;
     t?: (k: string) => string;
 }

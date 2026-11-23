@@ -314,6 +314,16 @@ CREATE TABLE IF NOT EXISTS plugin_certs (
   publisher TEXT NOT NULL DEFAULT '',
   certified_at TEXT NOT NULL
 );
+
+-- 用量分配（quota）：给指定会话记一笔美元预算。
+-- 消费侧读会话日志（当前会话，精确）与投影缓存（全部会话，按现价估算）。
+CREATE TABLE IF NOT EXISTS quota_allocations (
+  session_id TEXT PRIMARY KEY,
+  label TEXT NOT NULL DEFAULT '',
+  budget_usd REAL NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;
 
 export class StoreDB {
@@ -612,6 +622,48 @@ export class StoreDB {
   countCerts(): number {
     const row = this.db.prepare('SELECT COUNT(*) AS c FROM plugin_certs').get() as { c: number };
     return Number(row?.c ?? 0);
+  }
+
+  // ---- quota allocations（用量分配）-----------------------------------------
+
+  upsertQuotaAllocation(row: { sessionId: string; label: string; budgetUsd: number }): void {
+    const now = new Date().toISOString();
+    this.db.prepare(`
+      INSERT INTO quota_allocations (session_id, label, budget_usd, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(session_id) DO UPDATE SET
+        label = excluded.label,
+        budget_usd = excluded.budget_usd,
+        updated_at = excluded.updated_at
+    `).run(row.sessionId, row.label, row.budgetUsd, now, now);
+  }
+
+  deleteQuotaAllocation(sessionId: string): boolean {
+    const r = this.db.prepare('DELETE FROM quota_allocations WHERE session_id = ?').run(sessionId);
+    return Number(r.changes) > 0;
+  }
+
+  getQuotaAllocation(sessionId: string): { sessionId: string; label: string; budgetUsd: number; createdAt: string; updatedAt: string } | undefined {
+    const row = this.db.prepare('SELECT * FROM quota_allocations WHERE session_id = ?').get(sessionId) as Record<string, unknown> | undefined;
+    if (!row) return undefined;
+    return {
+      sessionId: String(row.session_id),
+      label: String(row.label ?? ''),
+      budgetUsd: Number(row.budget_usd ?? 0),
+      createdAt: String(row.created_at ?? ''),
+      updatedAt: String(row.updated_at ?? ''),
+    };
+  }
+
+  allQuotaAllocations(): Array<{ sessionId: string; label: string; budgetUsd: number; createdAt: string; updatedAt: string }> {
+    const rows = this.db.prepare('SELECT * FROM quota_allocations ORDER BY updated_at DESC').all() as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      sessionId: String(row.session_id),
+      label: String(row.label ?? ''),
+      budgetUsd: Number(row.budget_usd ?? 0),
+      createdAt: String(row.created_at ?? ''),
+      updatedAt: String(row.updated_at ?? ''),
+    }));
   }
 
   // ---- skills (conversation-callable SKILL.md registry) ----------------------

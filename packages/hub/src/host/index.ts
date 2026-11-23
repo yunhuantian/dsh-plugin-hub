@@ -28,6 +28,7 @@ import { computeHealth, type HealthLevel } from '../../../hub-score/src/index.js
 import { syncTrustLevels } from './trust-sync.js';
 import { syncBlueWhaleCatalog } from './catalog-sync.js';
 import { syncSkills, parseSkillFrontmatter } from './skill-sync.js';
+import { sessionUsageScan, sessionUsageOf, quotaStatusOf, type SessionUsageSummary } from './quota-reader.js';
 import { currentVersion, historySnapshot } from '../contracts/pricing.js';
 import { buildDiagnosticReport } from './diagnostics.js';
 import {
@@ -1012,6 +1013,77 @@ export class PluginStoreService extends TypertRemoteService {
       description: s.description,
       version: s.version,
     }));
+  }
+
+  // ---- 用量分配（quota）------------------------------------------------------
+
+  /** 额度分配一览：每条带上「按现价估算」的已花 / 剩余 / 状态。 */
+  @Remote('quotaList')
+  async quotaList(): Promise<Record<string, unknown>> {
+    const allocations = this.db.allQuotaAllocations();
+    const items = allocations.map((a) => {
+      const usage = sessionUsageOf(resolveDshHome(), a.sessionId);
+      return {
+        sessionId: a.sessionId,
+        label: a.label,
+        budgetUsd: a.budgetUsd,
+        createdAt: a.createdAt,
+        updatedAt: a.updatedAt,
+        title: usage?.title ?? null,
+        lastPromptAt: usage?.lastPromptAt ?? 0,
+        spentUsd: usage?.estimatedUsd ?? null,
+        totals: usage === null
+          ? null
+          : { uncachedInput: usage.totals.inputTokens ?? 0, cacheRead: usage.totals.cacheReadTokens ?? 0, cacheWrite: usage.totals.cacheWriteTokens ?? 0, output: usage.totals.outputTokens ?? 0 },
+        model: usage?.model ?? null,
+        status: quotaStatusOf(usage?.estimatedUsd ?? null, a.budgetUsd),
+      };
+    });
+    return { currentPriceVersion: currentVersion(), items };
+  }
+
+  /** 可选会话清单（额度分配的选择器数据）：全部有 token 数据的会话。 */
+  @Remote('quotaSessionOptions')
+  async quotaSessionOptions(): Promise<Record<string, unknown>> {
+    const allocated = new Set(this.db.allQuotaAllocations().map((a) => a.sessionId));
+    const sessions: SessionUsageSummary[] = sessionUsageScan(resolveDshHome());
+    return {
+      currentPriceVersion: currentVersion(),
+      items: sessions.map((s) => ({
+        sessionId: s.sessionId,
+        title: s.title,
+        model: s.model,
+        lastPromptAt: s.lastPromptAt,
+        estimatedUsd: s.estimatedUsd,
+        allocated: allocated.has(s.sessionId),
+        tokens: (s.totals.inputTokens ?? 0) + (s.totals.cacheReadTokens ?? 0) + (s.totals.cacheWriteTokens ?? 0) + (s.totals.outputTokens ?? 0),
+      })),
+    };
+  }
+
+  /** 设置 / 修改一个会话的美元额度。 */
+  @Remote('quotaSet')
+  async quotaSet(sessionId: string, budgetUsd: number, label?: string): Promise<Record<string, unknown>> {
+    const id = String(sessionId ?? '').trim();
+    const budget = Number(budgetUsd);
+    if (id === '') return { ok: false, message: '缺少会话 id', detail: null };
+    if (!Number.isFinite(budget) || budget <= 0) return { ok: false, message: '额度必须是大于 0 的数字（美元）', detail: null };
+    const usage = sessionUsageOf(resolveDshHome(), id);
+    // label 缺省时带出会话标题，UI 与工具输出都更好认
+    this.db.upsertQuotaAllocation({ sessionId: id, label: String(label ?? '').trim() || usage?.title || '', budgetUsd: budget });
+    this.appendAudit('quota_set', id, 'ok', `预算 $${budget.toFixed(2)}（${usage?.title ?? '未知会话'}）`, 'ui');
+    return { ok: true, message: `已设置额度 $${budget.toFixed(2)}`, detail: null };
+  }
+
+  /** 移除一个会话的额度分配（只删记录，不动会话本身）。 */
+  @Remote('quotaRemove')
+  async quotaRemove(sessionId: string): Promise<Record<string, unknown>> {
+    const id = String(sessionId ?? '').trim();
+    if (id === '') return { ok: false, message: '缺少会话 id', detail: null };
+    const removed = this.db.deleteQuotaAllocation(id);
+    if (!removed) return { ok: false, message: '该会话没有额度分配', detail: null };
+    this.appendAudit('quota_remove', id, 'ok', '移除额度分配', 'ui');
+    return { ok: true, message: '已移除额度分配', detail: null };
   }
 
   /** dsh-bench 跑分（独立项目产出，按插件名索引；报告缺失/失败优雅降级）。 */

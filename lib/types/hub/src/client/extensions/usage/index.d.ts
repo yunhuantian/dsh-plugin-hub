@@ -49,8 +49,12 @@ export declare const usageDictionaries: {
         running: string;
         empty: string;
         emptyHint: string;
+        noDetail: string;
+        noDetailHint: string;
+        partialDetail: string;
+        modelMixNone: string;
     };
-    en: Record<"input" | "output" | "running" | "tab" | "hitRate" | "empty" | "emptyHint" | "chartAria" | "modelMix" | "modelUnknownHint" | "unknownPriceWarn" | "priceTable" | "effective" | "peakRule" | "priceVersionsUsed" | "sessionLabel" | "totalInput" | "totalOutput" | "costCharged" | "costChargedHint" | "costNow" | "deltaFlat" | "deltaMore" | "deltaLess" | "chartHint" | "modelUnknown" | "times", string>;
+    en: Record<"input" | "output" | "running" | "tab" | "hitRate" | "empty" | "emptyHint" | "partialDetail" | "chartAria" | "noDetail" | "noDetailHint" | "modelMix" | "modelMixNone" | "modelUnknownHint" | "unknownPriceWarn" | "priceTable" | "effective" | "peakRule" | "priceVersionsUsed" | "sessionLabel" | "totalInput" | "totalOutput" | "costCharged" | "costChargedHint" | "costNow" | "deltaFlat" | "deltaMore" | "deltaLess" | "chartHint" | "modelUnknown" | "times", string>;
 };
 /**
  * 新版 harness 的 chat target 快照 —— 只声明本插件用到的字段。
@@ -75,21 +79,46 @@ interface ChatSnapshotLike {
 export interface ChatNodeSource {
     getSnapshot: () => ChatSnapshotLike | undefined;
     subscribe: (listener: () => void) => () => void;
+    /** 同 getSnapshot；只有服务端渲染（测试用）才需要，浏览器端可省。 */
+    getServerSnapshot?: () => ChatSnapshotLike | undefined;
 }
 /**
- * conversation.view slot 的标准 kit（framework-injected）＋本扩展自注入的 chatSource。
+ * conversation.view slot 的标准 kit 里，本扩展**唯一自己提供**的那一项。
+ *
+ * 其余标准 hook（`useProjection` / `sessionId` / `useSession` / `t` …）由框架
+ * 直接作为组件 props 注入，**绝不能写进 `inject` 的返回值**。
+ *
+ * ⚠️ 0.2.8 第五次"用量页空白"的根因就是这个：`inject` 返回的
+ * `{ sessionId, t, chatSource }` 会以**同一个同名 prop**覆盖框架注入值。
+ *   - `sessionId` 被覆盖成同名同值，看不出来；
+ *   - `t` 覆盖后仍是可用函数，也看不出来；
+ *   - `useSession`（若照抄官方写法）覆盖后是 `undefined` → `useSession(...)` 直接抛
+ *     `TypeError: useSession is not a function` → 整个页签渲染成空白，控制台之外无提示。
+ *
+ * 规矩：`inject` 只放**框架不提供**的东西。槽清单里 `standardProps` 列出的名字
+ * （`useRemoteAccess` / `useResource` / `useWorkspaces` / `usePanelInfo` /
+ * `useSessions` / `useSessionStatus` / `useSessionRetainInfo` / `useSessionAccess` /
+ * `useWorkspaceAccess` / `useChat` / `useConversation` / `useInput` / `inputActions` /
+ * `useSession` / `sessionId` / `useProjection` / `useAccess` / `useTrajectory`）
+ * 一个都不要出现在 inject 的返回值里。
  */
-export interface UsageViewKit {
-    useProjection: (key: string, sel?: (v: unknown) => unknown) => unknown;
-    sessionId: string;
-    t: (k: string) => string;
+export interface UsageViewOwnerProps {
+    /** 框架注入：按 key 读 host 投影的 selector hook。 */
+    useProjection?: (key: string, sel?: (v: unknown) => unknown) => unknown; /** 框架注入：当前会话 id。 */
+    sessionId?: string;
+    /** 框架注入：绑到本扩展 locale 命名空间的翻译函数。 */
+    t?: (k: string) => string;
+    /** 本扩展注入：chat target 的节点源。 */
     chatSource: ChatNodeSource;
 }
 /**
  * 用量视图 tab。节点来自 chat target（useSyncExternalStore 订阅），
  * token 合计来自 Host 计算的 `tokenUsage` 投影。
+ *
+ * 对标准 props 做防御性兜底：万一某个 host 版本没注入 `useProjection`，
+ * 视图仍能用节点求和把数字显示出来，而不是整个崩掉（空白页最难排查）。
  */
-export declare function UsageView(props: UsageViewKit): ReactNode;
+export declare function UsageView(props: UsageViewOwnerProps): ReactNode;
 /**
  * 注册用量视图（由 hub client 入口在扩展开启时调用）。
  *

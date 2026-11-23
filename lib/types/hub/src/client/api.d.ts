@@ -476,6 +476,45 @@ export interface RemoteApi {
         description: string;
         version: string;
     }>>;
+    /** 用量分配一览（spentUsd 为按现价表估算；模型未收录时 null）。 */
+    quotaList(): Promise<{
+        currentPriceVersion: string;
+        items: Array<{
+            sessionId: string;
+            label: string;
+            budgetUsd: number;
+            createdAt: string;
+            updatedAt: string;
+            title: string | null;
+            lastPromptAt: number;
+            spentUsd: number | null;
+            model: string | null;
+            totals: {
+                uncachedInput: number;
+                cacheRead: number;
+                cacheWrite: number;
+                output: number;
+            } | null;
+            status: 'ok' | 'near' | 'exceeded' | 'unknown';
+        }>;
+    }>;
+    /** 额度分配选择器的会话清单（含未分配的）。 */
+    quotaSessionOptions(): Promise<{
+        currentPriceVersion: string;
+        items: Array<{
+            sessionId: string;
+            title: string;
+            model: string | null;
+            lastPromptAt: number;
+            estimatedUsd: number | null;
+            allocated: boolean;
+            tokens: number;
+        }>;
+    }>;
+    /** 设置 / 修改一个会话的美元额度（label 传 null 让 host 取会话标题）。 */
+    quotaSet(sessionId: string, budgetUsd: number, label: string | null): Promise<OpResult>;
+    /** 移除一个会话的额度分配。 */
+    quotaRemove(sessionId: string): Promise<OpResult>;
     /** dsh-bench 跑分（按插件名；报告缺失时 found=false）。 */
     bench(packageName: string): Promise<{
         found: boolean;
@@ -665,12 +704,13 @@ export declare function makeApi(remote: Record<string, any>): RemoteApi;
 export { TYPERT_REMOTE };
 type Listener = () => void;
 /** Selected view inside the store; detail navigation is local to the app. */
+export type StoreViewKey = 'discover' | 'certified' | 'modpack' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings' | 'quota';
 export declare const viewStore: {
-    getSnapshot: () => "installed" | "health" | "certified" | "audit" | "settings" | "scaffold" | "publish" | "wiki" | "extensions" | "discover" | "modpack" | "skill";
+    getSnapshot: () => StoreViewKey;
     subscribe: (listener: Listener) => () => void;
-    set: (next: "installed" | "health" | "certified" | "audit" | "settings" | "scaffold" | "publish" | "wiki" | "extensions" | "discover" | "modpack" | "skill") => void;
+    set: (next: StoreViewKey) => void;
 };
-export declare const setView: (view: "discover" | "wiki" | "skill" | "installed" | "publish" | "health" | "scaffold" | "audit" | "extensions" | "settings") => void;
+export declare const setView: (view: StoreViewKey) => void;
 /** Operator display name used for audit attribution (persisted locally). */
 export declare function getActor(): string;
 export declare function setActor(name: string): void;

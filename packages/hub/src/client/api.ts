@@ -335,6 +335,31 @@ export interface RemoteApi {
   skillUninstall(name: string, actor: string): Promise<OpResult>;
   /** Locally installed skills (from $DSH_HOME/skills + ~/.agents/skills). */
   skillInstalled(): Promise<Array<{ name: string; dir: string; description: string; version: string }>>;
+  /** 用量分配一览（spentUsd 为按现价表估算；模型未收录时 null）。 */
+  quotaList(): Promise<{
+    currentPriceVersion: string;
+    items: Array<{
+      sessionId: string; label: string; budgetUsd: number;
+      createdAt: string; updatedAt: string;
+      title: string | null; lastPromptAt: number;
+      spentUsd: number | null; model: string | null;
+      totals: { uncachedInput: number; cacheRead: number; cacheWrite: number; output: number } | null;
+      status: 'ok' | 'near' | 'exceeded' | 'unknown';
+    }>;
+  }>;
+  /** 额度分配选择器的会话清单（含未分配的）。 */
+  quotaSessionOptions(): Promise<{
+    currentPriceVersion: string;
+    items: Array<{
+      sessionId: string; title: string; model: string | null;
+      lastPromptAt: number; estimatedUsd: number | null;
+      allocated: boolean; tokens: number;
+    }>;
+  }>;
+  /** 设置 / 修改一个会话的美元额度（label 传 null 让 host 取会话标题）。 */
+  quotaSet(sessionId: string, budgetUsd: number, label: string | null): Promise<OpResult>;
+  /** 移除一个会话的额度分配。 */
+  quotaRemove(sessionId: string): Promise<OpResult>;
   /** dsh-bench 跑分（按插件名；报告缺失时 found=false）。 */
   bench(packageName: string): Promise<{
     found: boolean;
@@ -538,6 +563,11 @@ export function makeApi(remote: Record<string, any>): RemoteApi {
     skillInstall: async (id, actor) => unwrap(await r.skillInstall(id, actor)),
     skillUninstall: async (name, actor) => unwrap(await r.skillUninstall(name, actor)),
     skillInstalled: async () => unwrap(await r.skillInstalled()),
+    quotaList: async () => unwrap(await r.quotaList()),
+    quotaSessionOptions: async () => unwrap(await r.quotaSessionOptions()),
+    // wire 层 `label` 为必填字段（zod .nullish() 不生效）：显式传 null 让键留在 JSON 里。
+    quotaSet: async (sessionId, budgetUsd, label) => unwrap(await r.quotaSet(sessionId, budgetUsd, label ?? null)),
+    quotaRemove: async (sessionId) => unwrap(await r.quotaRemove(sessionId)),
     bench: async (packageName) => unwrap(await r.bench(packageName)),
     benchRun: async (packageName, mode) => unwrap(await r.benchRun(packageName, mode ?? 'mock')),
     extensions: async () => unwrap(await r.extensions()),
@@ -585,8 +615,9 @@ function createStore<T>(initial: T) {
 }
 
 /** Selected view inside the store; detail navigation is local to the app. */
-export const viewStore = createStore<'discover' | 'certified' | 'modpack' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings'>('discover');
-export const setView = (view: 'discover' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings') => viewStore.set(view);
+export type StoreViewKey = 'discover' | 'certified' | 'modpack' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings' | 'quota';
+export const viewStore = createStore<StoreViewKey>('discover');
+export const setView = (view: StoreViewKey) => viewStore.set(view);
 
 const ACTOR_KEY = 'dsh.pluginStore.actor';
 

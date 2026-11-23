@@ -177,6 +177,26 @@ export declare class StoreDB {
     getCert(packageName: string): PluginCertRow | undefined;
     allCerts(): Map<string, PluginCertRow>;
     countCerts(): number;
+    upsertQuotaAllocation(row: {
+        sessionId: string;
+        label: string;
+        budgetUsd: number;
+    }): void;
+    deleteQuotaAllocation(sessionId: string): boolean;
+    getQuotaAllocation(sessionId: string): {
+        sessionId: string;
+        label: string;
+        budgetUsd: number;
+        createdAt: string;
+        updatedAt: string;
+    } | undefined;
+    allQuotaAllocations(): Array<{
+        sessionId: string;
+        label: string;
+        budgetUsd: number;
+        createdAt: string;
+        updatedAt: string;
+    }>;
     /** Upsert skills collected from the ecosystem (keyed by their stable id). */
     replaceSkills(skills: SkillRow[]): number;
     /** Every collected skill, newest sync first. */

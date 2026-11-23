@@ -401,7 +401,10 @@ function wireSchemaProblems(schema, path) {
     try {
       const buf = readFileSync(asarPath);
       const headerLength = buf.readUInt32LE(12);
-      const fileBase = 16 + headerLength;
+      // 数据区基址：标准 asar 是 8 + readUInt32LE(4)（含 padding 的 header pickle 大小）。
+      // 0.2.2-rc.5 的宿主 asar 里 header 后有 padding，`16 + headerLength` 会整体错位，
+      // 镜像解出的全是坏文件（表现为 package.json 解析失败）—— 2026-11-23 踩实。
+      const fileBase = 8 + buf.readUInt32LE(4);
       const header = JSON.parse(buf.subarray(16, 16 + headerLength).toString('utf8'));
       const scope = header?.files?.dsh?.files?.node_modules?.files?.['@deepseek-ai'];
       if (scope === undefined) return false;

@@ -2341,9 +2341,152 @@ function Scaffold({ api, t }: { api: RemoteApi; t: (k: string) => string }): Rea
   );
 }
 
+// ---- 额度分配（quota）：给指定会话分配美元预算 --------------------------------
+
+type QuotaRow = Awaited<ReturnType<RemoteApi['quotaList']>>['items'][number];
+type QuotaOption = Awaited<ReturnType<RemoteApi['quotaSessionOptions']>>['items'][number];
+
+function quotaStatusChip(status: QuotaRow['status'], t: (k: string) => string): ReactNode {
+  if (status === 'ok') return <span className="dps-result-chip">{t('quota.statusOk')}</span>;
+  if (status === 'near') return <span className="dps-action-chip alt">{t('quota.statusNear')}</span>;
+  if (status === 'exceeded') return <span className="dps-result-chip fail">{t('quota.statusExceeded')}</span>;
+  return <span className="dps-action-chip alt">{t('quota.statusUnknown')}</span>;
+}
+
+function money(v: number): string {
+  return `$${v >= 100 ? v.toFixed(0) : v.toFixed(2)}`;
+}
+
+function QuotaView({ api, t }: { api: RemoteApi; t: (k: string) => string }): ReactNode {
+  const [rows, setRows] = useState<QuotaRow[] | null>(null);
+  const [options, setOptions] = useState<QuotaOption[] | null>(null);
+  const [priceVersion, setPriceVersion] = useState('');
+  const [picked, setPicked] = useState('');
+  const [budget, setBudget] = useState('5');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+
+  const refresh = useCallback(() => setReload((n) => n + 1), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.quotaList()
+      .then((d) => { if (!cancelled) { setRows(d.items); setPriceVersion(d.currentPriceVersion); } })
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); });
+    api.quotaSessionOptions()
+      .then((d) => { if (!cancelled) setOptions(d.items); })
+      .catch(() => { /* 选择器失败不拦列表 */ });
+    return () => { cancelled = true; };
+  }, [api, reload]);
+
+  const submit = async () => {
+    const value = Number(budget);
+    if (!picked || !Number.isFinite(value) || value <= 0) { setError(t('quota.invalidInput')); return; }
+    setBusy(true);
+    try {
+      await api.quotaSet(picked, value, null);
+      setPicked('');
+      refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (sessionId: string) => {
+    setBusy(true);
+    try {
+      await api.quotaRemove(sessionId);
+      refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const unallocated = (options ?? []).filter((o) => !o.allocated);
+
+  return (
+    <div className="dps-view">
+      <div className="dps-view-head">
+        <h3 className="dps-view-title">{t('quota.title')}</h3>
+        <button type="button" className="dps-icon-btn" onClick={refresh} aria-label={t('quota.refresh')}><IconRefresh size={15} /></button>
+      </div>
+      <p className="dps-muted">{t('quota.hint')}{priceVersion !== '' ? `（${t('quota.priceVersion')} ${priceVersion}）` : ''}</p>
+      <div className="dps-toolbar dps-toolbar-inline">
+        <select className="dps-select" value={picked} onChange={(e) => setPicked(e.target.value)} aria-label={t('quota.pickSession')}>
+          <option value="">{t('quota.pickSession')}</option>
+          {unallocated.map((o) => (
+            <option key={o.sessionId} value={o.sessionId}>
+              {(o.title || o.sessionId.slice(0, 8)) + (o.estimatedUsd !== null ? ` · ${money(o.estimatedUsd)}` : '')}
+            </option>
+          ))}
+        </select>
+        <input
+          className="dps-input dps-input-sm"
+          inputMode="decimal"
+          placeholder={t('quota.budgetPlaceholder')}
+          value={budget}
+          onChange={(e) => setBudget(e.target.value)}
+          style={{ width: 110 }}
+        />
+        <button type="button" className="dps-btn dps-btn-sm" disabled={busy || picked === ''} onClick={() => { void submit(); }}>{t('quota.set')}</button>
+      </div>
+      <ErrorBanner error={error} onDismiss={() => setError(null)} />
+      {rows === null ? (
+        <div className="dps-empty">…</div>
+      ) : rows.length === 0 ? (
+        <div className="dps-empty"><p>{t('quota.empty')}</p><p className="dps-muted">{t('quota.emptyHint')}</p></div>
+      ) : (
+        <table className="dps-table">
+          <thead>
+            <tr>
+              <th>{t('quota.colSession')}</th>
+              <th>{t('quota.colBudget')}</th>
+              <th>{t('quota.colSpent')}</th>
+              <th>{t('quota.colRemaining')}</th>
+              <th>{t('quota.colStatus')}</th>
+              <th>{t('quota.colActions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const spent = r.spentUsd;
+              const spentKnown = spent !== null;
+              const remaining = spentKnown ? Math.max(0, r.budgetUsd - spent) : null;
+              return (
+                <tr key={r.sessionId}>
+                  <td className="dps-cell-ellipsis dps-strong" title={r.title ?? r.sessionId}>
+                    {(r.label && r.label !== r.title) ? `${r.label} · ` : ''}{r.title ?? r.sessionId.slice(0, 8)}
+                  </td>
+                  <td className="dps-cell-nowrap">{money(r.budgetUsd)}</td>
+                  <td className="dps-cell-nowrap">
+                    {spentKnown ? money(spent) : '—'}
+                    {spentKnown && r.budgetUsd > 0 ? <span className="dps-muted"> · {Math.min(999, Math.round((spent / r.budgetUsd) * 100))}%</span> : null}
+                  </td>
+                  <td className="dps-cell-nowrap">{remaining !== null ? money(remaining) : '—'}</td>
+                  <td>{quotaStatusChip(r.status, t)}</td>
+                  <td>
+                    <button type="button" className="dps-icon-btn" disabled={busy} onClick={() => { void remove(r.sessionId); }} aria-label={t('quota.remove')}>
+                      <IconTrash size={15} />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 // ---- view switcher (used by StoreApp) ----------------------------------------
 
-export type StoreView = 'discover' | 'certified' | 'modpack' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings';
+export type StoreView = 'discover' | 'certified' | 'modpack' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings' | 'quota';
 
 export function StoreViewBody({ view, api, onOpen, onChanged, t }: { view: StoreView; api: RemoteApi; onOpen: (name: string) => void; onChanged: () => void; t: (key: string) => string }): ReactNode {
   switch (view) {
@@ -2362,6 +2505,7 @@ export function StoreViewBody({ view, api, onOpen, onChanged, t }: { view: Store
     case 'wiki': return <WikiExplorer api={api} onOpen={onOpen} t={t} />;
     case 'skill': return <SkillStore api={api} t={t} />;
     case 'installed': return <Installed api={api} onOpen={onOpen} t={t} />;
+    case 'quota': return <QuotaView api={api} t={t} />;
     case 'publish': return <PublishView api={api} t={t} />;
     case 'health': return <HealthHub api={api} t={t} />;
     case 'scaffold': return <Scaffold api={api} t={t} />;

@@ -18,6 +18,7 @@ const NAV_KEYS: Array<{ key: StoreView; labelKey: string; icon?: ReactNode; gate
   { key: 'wiki', labelKey: 'nav.wiki', icon: <IconWarning size={16} />, gate: 'baike' },
   { key: 'skill', labelKey: 'nav.skill', icon: <IconCordisPlugin size={16} />, gate: 'skill-store' },
   { key: 'installed', labelKey: 'nav.installed', icon: <IconRefresh size={16} /> },
+  { key: 'quota', labelKey: 'nav.quota', icon: <IconUser size={16} />, gate: 'quota' },
   { key: 'extensions', labelKey: 'nav.extensions', icon: <IconSettings size={16} /> },
   { key: 'health', labelKey: 'nav.health', icon: <IconWarning size={16} />, gate: 'health' },
   { key: 'publish', labelKey: 'nav.publish', icon: <IconUser size={16} /> },
