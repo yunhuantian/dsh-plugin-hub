@@ -458,7 +458,20 @@ function wireSchemaProblems(schema, path) {
   const extDir = join(lib, 'hub', 'src', 'extensions');
 
   // 先决定用哪份 SDK：宿主 asar 镜像优先，取不到才退回仓库副本（并在输出里标注）。
-  const mirrorDir = join(tmpdir(), 'dsh-hub-sdk-mirror');
+  // 按宿主版本隔离镜像目录：否则升级后旧包（如 dsh-error）因 existsSync 跳过覆盖
+  // 残留旧版，与新版 dsh-tools 的 chunk 导出不匹配（0.3.0 踩实）。
+  let hostVersion = 'unknown';
+  try {
+    const hbuf = readFileSync(asar);
+    const hlen = hbuf.readUInt32LE(12);
+    const hjson = JSON.parse(hbuf.subarray(16, 16 + hlen).toString('utf8'));
+    const pkgNode = hjson?.files?.package?.files?.['package.json']
+      ?? hjson?.files?.['package.json'];
+    if (pkgNode?.offset !== undefined) {
+      hostVersion = JSON.parse(hbuf.subarray(8 + hbuf.readUInt32LE(4) + Number(pkgNode.offset), 8 + hbuf.readUInt32LE(4) + Number(pkgNode.offset) + pkgNode.size).toString('utf8')).version ?? 'unknown';
+    }
+  } catch { /* 读不到版本就用 unknown */ }
+  const mirrorDir = join(tmpdir(), `dsh-hub-sdk-mirror-${hostVersion}`);
   let tools = null;
   let toolsVersion = '';
   const asar = candidates.find((p) => p.endsWith('.asar'));

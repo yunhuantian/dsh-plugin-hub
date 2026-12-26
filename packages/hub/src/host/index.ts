@@ -27,7 +27,6 @@ import { publishPlugin as runPublish, type PublishRequest } from './publish.js';
 import { computeHealth, type HealthLevel } from '../../../hub-score/src/index.js';
 import { syncTrustLevels } from './trust-sync.js';
 import { syncBlueWhaleCatalog } from './catalog-sync.js';
-import { syncSkills, parseSkillFrontmatter } from './skill-sync.js';
 import { sessionUsageScan, sessionUsageOf, quotaStatusOf, type SessionUsageSummary } from './quota-reader.js';
 import { currentVersion, historySnapshot } from '../contracts/pricing.js';
 import { buildDiagnosticReport } from './diagnostics.js';
@@ -207,19 +206,6 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** List a repo directory via the GitHub contents API ([] on 404/error). */
-async function listRepoDir(github: GitHubClient, owner: string, repo: string, dir: string): Promise<Array<{ name: string; type: 'file' | 'dir'; size: number }>> {
-  try {
-    const data = await github.apiGet<Array<{ name?: string; type?: string; size?: number }> | { message?: string }>(`/repos/${owner}/${repo}/contents/${encodeURIComponent(dir)}`);
-    if (!Array.isArray(data)) return [];
-    return data
-      .filter((f) => f && typeof f.name === 'string' && (f.type === 'file' || f.type === 'dir'))
-      .map((f) => ({ name: String(f.name), type: f.type === 'dir' ? ('dir' as const) : ('file' as const), size: Number(f.size ?? 0) }));
-  } catch {
-    return [];
-  }
-}
-
 /** Per-day seed so the "random" order is stable within a day, fresh every day. */
 function dailySeed(): number {
   const now = new Date();
@@ -376,13 +362,6 @@ export class PluginStoreService extends TypertRemoteService {
         } catch (e) {
           this.db.setMeta('catalog_error', e instanceof Error ? e.message : String(e));
         }
-      }
-      // Skill registry sync (conversation-callable SKILL.md) — fail-safe too.
-      try {
-        const sk = await syncSkills(this.github, this.db);
-        if (!sk.ok) this.db.setMeta('skill_error', sk.error ?? '');
-      } catch (e) {
-        this.db.setMeta('skill_error', e instanceof Error ? e.message : String(e));
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -873,148 +852,6 @@ export class PluginStoreService extends TypertRemoteService {
     } catch { return []; }
   }
 
-  // ---- skills (conversation-callable SKILL.md) --------------------------------
-
-  /** Skill discovery dirs in $DSH_HOME (user-level, available in every project's conversation). */
-  private skillHomeDirs(): string[] {
-    const home = resolveDshHome();
-    return [join(home, 'skills'), join(homedir(), '.agents', 'skills')];
-  }
-
-  private installedSkills(): Array<{ name: string; dir: string; description: string; version: string }> {
-    const out: Array<{ name: string; dir: string; description: string; version: string }> = [];
-    for (const root of this.skillHomeDirs()) {
-      let entries: string[] = [];
-      try { entries = readdirSyncSafe(root); } catch { continue; }
-      for (const name of entries) {
-        const dir = join(root, name);
-        try {
-          const md = readFileSync(join(dir, 'SKILL.md'), 'utf8');
-          const meta = parseSkillFrontmatter(md);
-          out.push({ name: meta.name || name, dir, description: meta.description, version: meta.version });
-        } catch { /* not a skill directory */ }
-      }
-    }
-    return out;
-  }
-
-  /** All collected skills with installed state. */
-  @Remote('skillList')
-  async skillList(filters: { query?: string | null; category?: string | null; platform?: string | null; limit?: number | null } = {}): Promise<Record<string, unknown>> {
-    const q = String(filters?.query ?? '').trim().toLowerCase();
-    const cat = String(filters?.category ?? '').trim();
-    const plat = String(filters?.platform ?? '').trim();
-    const installed = new Set(this.installedSkills().map((s) => s.name));
-    let rows = this.db.allSkills();
-    if (q) {
-      rows = rows.filter((s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.description.toLowerCase().includes(q) ||
-        String(s.author).toLowerCase().includes(q) ||
-        String(s.repoFullName).toLowerCase().includes(q),
-      );
-    }
-    if (cat && cat !== 'all') rows = rows.filter((s) => (s.categories ?? []).includes(cat));
-    if (plat && plat !== 'all') rows = rows.filter((s) => (s.platform ?? 'general') === plat);
-    const limit = Math.min(Math.max(filters?.limit ?? 200, 1), 500);
-    return {
-      total: rows.length,
-      items: rows.slice(0, limit).map((s) => ({
-        id: s.id,
-        name: s.name,
-        description: s.description,
-        descriptionZh: s.descriptionZh,
-        version: s.version,
-        author: s.author,
-        repoFullName: s.repoFullName,
-        categories: s.categories ?? [],
-        platform: s.platform ?? 'general',
-        installed: installed.has(s.name),
-      })),
-    };
-  }
-
-  /** Full SKILL.md content for the detail view. */
-  @Remote('skillDetail')
-  async skillDetail(id: string): Promise<Record<string, unknown>> {
-    const skill = this.db.getSkill(String(id).trim());
-    if (!skill) throw new Error('Skill 不存在（可能尚未同步，试试先「立即同步」）');
-    const installed = this.installedSkills().find((s) => s.name === skill.name);
-    return {
-      id: skill.id,
-      name: skill.name,
-      description: skill.description,
-      descriptionZh: skill.descriptionZh,
-      version: skill.version,
-      author: skill.author,
-      repoFullName: skill.repoFullName,
-      skillPath: skill.skillPath,
-      categories: skill.categories ?? [],
-      platform: skill.platform ?? 'general',
-      content: skill.content,
-      installed: Boolean(installed),
-      installedDir: installed?.dir ?? null,
-    };
-  }
-
-  /** Install a skill: copy SKILL.md (+ small sibling files) into $DSH_HOME/skills/<name>/. */
-  @Remote('skillInstall')
-  async skillInstall(id: string, actorRaw: string): Promise<Record<string, unknown>> {
-    const actor = sanitizeActor(actorRaw);
-    const skill = this.db.getSkill(String(id).trim());
-    if (!skill) return { ok: false, message: 'Skill 不存在', detail: null };
-    const target = join(resolveDshHome(), 'skills', skill.name);
-    try {
-      mkdirSyncSafe(join(target, 'assets'), { recursive: true });
-      writeFileSync(join(target, 'SKILL.md'), skill.content ?? '', 'utf8');
-      // best-effort: pull small sibling files (scripts/references/assets) so the
-      // skill works offline — limited count & size, never fails the install.
-      if (skill.repoFullName && skill.skillPath) {
-        const [owner, repo] = skill.repoFullName.split('/');
-        const dir = skill.skillPath.replace(/SKILL\.md$/i, '').replace(/\/$/, '');
-        const siblings = await this.skillSiblings(owner!, repo!, dir);
-        for (const s of siblings) {
-          try {
-            const buf = await this.github.rawFile(owner!, repo!, 'HEAD', s);
-            if (buf === null) continue;
-            const rel = s.replace(new RegExp(`^${escapeRegExp(dir)}/`), '');
-            writeFileSync(join(target, rel), buf, 'utf8');
-          } catch { /* best-effort */ }
-        }
-      }
-      this.appendAudit('skill_install', skill.name, 'ok', `installed from ${skill.repoFullName}`, actor);
-      return { ok: true, message: `Skill「${skill.name}」已安装，重启后可在对话中调用`, detail: join(target, 'SKILL.md') };
-    } catch (error) {
-      return { ok: false, message: `安装失败: ${error instanceof Error ? error.message : String(error)}`, detail: null };
-    }
-  }
-
-  /** Remove an installed skill directory. */
-  @Remote('skillUninstall')
-  async skillUninstall(name: string, actorRaw: string): Promise<Record<string, unknown>> {
-    const actor = sanitizeActor(actorRaw);
-    const target = join(resolveDshHome(), 'skills', String(name).trim());
-    try {
-      if (!existsSync(join(target, 'SKILL.md'))) return { ok: false, message: `Skill「${name}」未安装`, detail: null };
-      rmSyncSafe(target, { recursive: true, force: true });
-      this.appendAudit('skill_uninstall', String(name), 'ok', 'removed', actor);
-      return { ok: true, message: `Skill「${name}」已卸载`, detail: null };
-    } catch (error) {
-      return { ok: false, message: `卸载失败: ${error instanceof Error ? error.message : String(error)}`, detail: null };
-    }
-  }
-
-  /** Locally installed skills (from $DSH_HOME/skills + ~/.agents/skills). */
-  @Remote('skillInstalled')
-  async skillInstalled(): Promise<Array<Record<string, unknown>>> {
-    return this.installedSkills().map((s) => ({
-      name: s.name,
-      dir: s.dir,
-      description: s.description,
-      version: s.version,
-    }));
-  }
-
   // ---- 用量分配（quota）------------------------------------------------------
 
   /** 额度分配一览：每条带上「按现价估算」的已花 / 剩余 / 状态。 */
@@ -1150,22 +987,6 @@ export class PluginStoreService extends TypertRemoteService {
         resolve({ ok: false, message: `无法启动 dsh-bench: ${err.message}`, detail: null });
       });
     });
-  }
-
-  private async skillSiblings(owner: string, repo: string, dir: string): Promise<string[]> {
-    const out: string[] = [];
-    if (!dir) return out;
-    const entries = await listRepoDir(this.github, owner, repo, dir);
-    for (const e of entries) {
-      if (e.type === 'dir') {
-        const sub = await this.skillSiblings(owner, repo, `${dir}/${e.name}`);
-        out.push(...sub);
-      } else if (e.type === 'file' && e.name.toLowerCase() !== 'skill.md' && e.size <= 300_000) {
-        out.push(`${dir}/${e.name}`);
-      }
-      if (out.length >= 15) break;
-    }
-    return out;
   }
 
   // ---- 列表来源（自动识别 / 认证列表 / 整合包）----------------------------

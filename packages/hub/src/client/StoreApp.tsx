@@ -16,7 +16,6 @@ const NAV_KEYS: Array<{ key: StoreView; labelKey: string; icon?: ReactNode; gate
   { key: 'modpack', labelKey: 'nav.modpack', icon: <IconDownload size={16} /> },
   // 以下三项由内建插件提供，插件关掉就没有入口（gate = HUB_PLUGINS 里的 id）。
   { key: 'wiki', labelKey: 'nav.wiki', icon: <IconWarning size={16} />, gate: 'baike' },
-  { key: 'skill', labelKey: 'nav.skill', icon: <IconCordisPlugin size={16} />, gate: 'skill-store' },
   { key: 'installed', labelKey: 'nav.installed', icon: <IconRefresh size={16} /> },
   { key: 'quota', labelKey: 'nav.quota', icon: <IconUser size={16} />, gate: 'quota' },
   { key: 'extensions', labelKey: 'nav.extensions', icon: <IconSettings size={16} /> },

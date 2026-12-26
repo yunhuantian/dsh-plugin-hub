@@ -2,13 +2,12 @@
 
 > A graphical plugin store for DeepSeek Harness, rendered inside the **official Plugins page**:
 > auto-discovered listings, a certified list, modpacks, one-click install, health scores,
-> publishing and audit. One npm package ships **20 individually switchable internal plugins**
-> plus an offline seed catalog of 16 entries, so the store has content on first launch.
+> publishing and audit. One npm package ships **19 individually switchable internal plugins**.
 >
 > The same certification data is also published as an **official format 1** index
-> (121 entries today) that can be wired into the official *Plugins → Discover* page.
+> (343 entries today, see dsh-plugin-registry) that can be wired into the official *Plugins → Discover* page.
 
-Built for **DSH `0.1.x` and `0.2.x`** · MIT · current **0.2.7** (2026-10-28)
+Built for **DSH `0.3.x`** (backward compatible with `0.2.x`) · MIT · current **0.3.0** (2026-12-26)
 
 ---
 
@@ -22,7 +21,8 @@ Built for **DSH `0.1.x` and `0.2.x`** · MIT · current **0.2.7** (2026-10-28)
 | External catalog sync | `external_sync` meta | **Off** (Blue-Whale and friends) | Set `external_sync=1`, then sync |
 | Trust badge sync | — | **Removed** (the `trust` plugin was folded into the quality gate in 0.2.6) | Nothing to restore |
 | Changelog drafter | `changelog` | Off by default | Turn it on under *Built-ins* |
-| Skill store | `skill-store` | Off by default | Turn it on under *Built-ins* |
+| Skill store | — | **Removed** (0.3.0: DSH ships official `dsh-skill`) | Use the official skill system |
+| Seed catalog | — | **Removed** (0.3.0: official Discover uses market-index) | Nothing to restore |
 | Diagnostics export | `diagnostics` | Off by default | Turn it on under *Built-ins* |
 
 Two things worth spelling out:
@@ -81,12 +81,12 @@ out — it is simply absent.
 
 ---
 
-## One package, 20 internal plugins
+## One package, 19 internal plugins
 
 Since 0.2 the hub is organised like DSH itself: `@deepseek-ai/dsh` is one package containing
 60+ `dsh-*` entries, and the hub is **published once, installed once** while being made of
-**20 individually switchable** plugins. Each occupies its own row in *Settings → Plugins*,
-21 rows in total (core + 20).
+**19 individually switchable** plugins. Each occupies its own row in *Settings → Plugins*,
+20 rows in total (core + 19).
 
 ### Foundation
 
@@ -96,7 +96,6 @@ Since 0.2 the hub is organised like DSH itself: `@deepseek-ai/dsh` is one packag
 | `hub-ext-store-db` | `pluginStoreDb` | on |
 | `hub-ext-github` | `pluginGithub` | on |
 | `hub-ext-npm-probe` | `pluginNpmProbe` | on |
-| `hub-ext-seed-catalog` | `pluginSeedCatalog` | on |
 | `hub-ext-registry` | `pluginRegistry` | on |
 | `hub-ext-installer` | `pluginInstaller` | on |
 
@@ -128,7 +127,6 @@ Since 0.2 the hub is organised like DSH itself: `@deepseek-ai/dsh` is one packag
 | `hub-ext-update-check` | `pluginUpdateCheck` | on |
 | `hub-ext-dependency-graph` | `pluginDepGraph` | on |
 | `hub-ext-baike` | `pluginWiki` | **off** |
-| `hub-ext-skill-store` | `skillStore` | **off** |
 
 ### Operations
 
@@ -144,7 +142,7 @@ Internal plugins **declare** their dependencies (`registry → store-db + github
 
 ```
 user disables "Store Database"
-  └─→ registry / installer / npm-probe / seed-catalog / update-check /
+  └─→ registry / installer / npm-probe / update-check /
       dependency-graph / baike report "blocked" and step aside
       (no service, no UI, no error)
   └─→ re-enable "Store Database" and the whole chain comes back
@@ -159,26 +157,6 @@ another download, install, rate-limit and version-mismatch failure point. Bundle
 install of the hub yields 20 capabilities and the repo does not need 20 packages and 20
 release pipelines.
 
-### Offline seed catalog (no blank store)
-
-Store content normally comes from the GitHub mirror sync (hundreds of repos, hundreds of
-requests, minutes). A fresh install would stare at an empty list. `hub-ext-seed-catalog`
-ships **16 widely useful plugins** so they are browsable and installable immediately:
-
-| Area | Seeded plugins |
-|---|---|
-| Vision | `@liustack/modlens`, `@anionex/dsh-vision-toolkit` |
-| UI | `dsh-better-sidebar`, `@deepseek-harness-tui/dsh-tui`, `@deepseek-ai/dsh-client-ui-aqua`, `dsh-reasoning-effort` |
-| Memory | `@mnemon-dev/dsh-mnemon` |
-| Input & dev | `dsh-at-file`, `dsh-open-in-vscode`, `@omdsh-dev/dsh-genui` |
-| Cost & context | `dsh-cost-meter`, `dsh-context` |
-| Efficiency | `dsh-notification`, `dsh-skill-viewer` |
-| Store peers | `dshmarket`, `dsh-web-plugin-manager` |
-
-Writes are **insert-only**: once a package has been written by a real sync, the seed never
-overwrites it (real data has a README, version history and issues). The catalog is dated, so
-an upgrade refreshes its own rows on the next start. Such rows carry a "seed" badge.
-
 ### Two levels of switches
 
 1. **Install level** — any row in the hub's `cordis.patch.yml` may carry `disabled: true`
@@ -186,7 +164,7 @@ an upgrade refreshes its own rows on the next start. Such rows carry a "seed" ba
 2. **Daily level** — *Plugins → Plugin Store → Built-ins*, grouped, persisted to
    `storages/plugin-store/plugins.json`, effective **after a DSH restart**.
 
-> ⚠️ The four default-off plugins (changelog / baike / skill-store / diagnostics) must **not**
+> ⚠️ The three default-off plugins (changelog / baike / diagnostics) must **not**
 > carry `disabled: true` in the patch: the loader would never load them, so the module could
 > never read the settings switch — the symptom is "I turned it on and nothing happened".
 > Default-off is implemented by the module stepping aside at runtime, which keeps the switch
@@ -408,7 +386,7 @@ dsh-plugin-hub (one npm package, five packages in one repo)
 ├─ packages/hub-score/          pure scoring algorithm
 ├─ packages/hub-wiki/           wiki
 ├─ packages/hub-market-index/   DPMIDX v2/v3 format (zero deps, importable by third parties)
-├─ cordis.patch.yml             21 rows at once: core + 20 internal plugins
+├─ cordis.patch.yml             20 rows at once: core + 19 internal plugins
 ├─ lib/                         distribution output (generated)
 ├─ market-index.json            official format 1 index (121 certified entries)
 └─ docs/                        format spec, packing tutorial, modpack design
@@ -483,8 +461,7 @@ packages/
       plugins-state.ts    # the 20-plugin roster, dependency resolution, state files
       store-db.ts         # SQLite (mirror cache / ratings / audit / dep edges / certs)
       list-sources.ts     # resource-manifest registration and source refresh
-      seed-catalog.ts     # offline seed catalog (16 entries, insert-only)
-      github.ts  installer.ts  quality-gate.ts  conflict-check.ts
+            github.ts  installer.ts  quality-gate.ts  conflict-check.ts
       security-scan.ts  publish.ts  version-guard.ts  changelog.ts
       update-check.ts  backup.ts  diagnostics.ts
     extensions/           # host half of each internal plugin (one cordis entry each)
@@ -531,6 +508,9 @@ detailed entries.
 | 2026-10-25 | 0.2.5 | **Never published**: the version number is held by an unclearable npm staged record |
 | 2026-10-26 | 0.2.6 | DPMIDX v2/v3, per-version certification, modpacks, data/code split |
 | 2026-10-28 | 0.2.7 | Top-tab shell, complete wiki gating, official Discover integration (121) |
+| 2026-10-31 | 0.2.8 | Complete diagnostics report, cost visible to the model (`usage_report` + system prompt), narrow-container overflow fix |
+| 2026-11-09 | 0.2.9 | Fix "won't install" (#12/#15), invalid `usage_report` schema, blank usage tab, skill store 0 entries (#13) |
+| 2026-12-26 | 0.3.0 | Adapt to DSH 0.3.0-rc.5, add quota allocation, remove `skill-store` & `seed-catalog` (now covered by DSH core) |
 
 > `0.1.2` was never published; the number was skipped.
 

@@ -430,52 +430,6 @@ export interface RemoteApi {
         /** Whether a GitHub token is configured (star timestamps need it). */
         hasToken: boolean;
     }>;
-    /** Collected skills (conversation-callable SKILL.md) with installed state. */
-    skillList(filters?: {
-        query?: string | null;
-        category?: string | null;
-        platform?: string | null;
-        limit?: number | null;
-    }): Promise<{
-        total: number;
-        items: Array<{
-            id: string;
-            name: string;
-            description: string;
-            descriptionZh: string;
-            version: string;
-            author: string;
-            repoFullName: string;
-            categories: string[];
-            platform: string;
-            installed: boolean;
-        }>;
-    }>;
-    /** Full SKILL.md content for the detail view. */
-    skillDetail(id: string): Promise<{
-        id: string;
-        name: string;
-        description: string;
-        descriptionZh: string;
-        version: string;
-        author: string;
-        repoFullName: string;
-        skillPath: string;
-        categories: string[];
-        platform: string;
-        content: string;
-        installed: boolean;
-        installedDir: string | null;
-    }>;
-    skillInstall(id: string, actor: string): Promise<OpResult>;
-    skillUninstall(name: string, actor: string): Promise<OpResult>;
-    /** Locally installed skills (from $DSH_HOME/skills + ~/.agents/skills). */
-    skillInstalled(): Promise<Array<{
-        name: string;
-        dir: string;
-        description: string;
-        version: string;
-    }>>;
     /** 用量分配一览（spentUsd 为按现价表估算；模型未收录时 null）。 */
     quotaList(): Promise<{
         currentPriceVersion: string;
@@ -704,7 +658,7 @@ export declare function makeApi(remote: Record<string, any>): RemoteApi;
 export { TYPERT_REMOTE };
 type Listener = () => void;
 /** Selected view inside the store; detail navigation is local to the app. */
-export type StoreViewKey = 'discover' | 'certified' | 'modpack' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings' | 'quota';
+export type StoreViewKey = 'discover' | 'certified' | 'modpack' | 'wiki' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings' | 'quota';
 export declare const viewStore: {
     getSnapshot: () => StoreViewKey;
     subscribe: (listener: Listener) => () => void;

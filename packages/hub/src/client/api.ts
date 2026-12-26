@@ -320,21 +320,6 @@ export interface RemoteApi {
     /** Whether a GitHub token is configured (star timestamps need it). */
     hasToken: boolean;
   }>;
-  /** Collected skills (conversation-callable SKILL.md) with installed state. */
-  skillList(filters?: { query?: string | null; category?: string | null; platform?: string | null; limit?: number | null }): Promise<{
-    total: number;
-    items: Array<{ id: string; name: string; description: string; descriptionZh: string; version: string; author: string; repoFullName: string; categories: string[]; platform: string; installed: boolean }>;
-  }>;
-  /** Full SKILL.md content for the detail view. */
-  skillDetail(id: string): Promise<{
-    id: string; name: string; description: string; descriptionZh: string; version: string;
-    author: string; repoFullName: string; skillPath: string; categories: string[]; platform: string;
-    content: string; installed: boolean; installedDir: string | null;
-  }>;
-  skillInstall(id: string, actor: string): Promise<OpResult>;
-  skillUninstall(name: string, actor: string): Promise<OpResult>;
-  /** Locally installed skills (from $DSH_HOME/skills + ~/.agents/skills). */
-  skillInstalled(): Promise<Array<{ name: string; dir: string; description: string; version: string }>>;
   /** 用量分配一览（spentUsd 为按现价表估算；模型未收录时 null）。 */
   quotaList(): Promise<{
     currentPriceVersion: string;
@@ -558,11 +543,6 @@ export function makeApi(remote: Record<string, any>): RemoteApi {
     healthDetail: async (packageName) => unwrap(await r.healthDetail(packageName)),
     wikiHub: async (filters) => unwrap(await r.wikiHub(filters ?? {})),
     wiki: async (packageName) => unwrap(await r.wiki(packageName)),
-    skillList: async (filters) => unwrap(await r.skillList(filters ?? {})),
-    skillDetail: async (id) => unwrap(await r.skillDetail(id)),
-    skillInstall: async (id, actor) => unwrap(await r.skillInstall(id, actor)),
-    skillUninstall: async (name, actor) => unwrap(await r.skillUninstall(name, actor)),
-    skillInstalled: async () => unwrap(await r.skillInstalled()),
     quotaList: async () => unwrap(await r.quotaList()),
     quotaSessionOptions: async () => unwrap(await r.quotaSessionOptions()),
     // wire 层 `label` 为必填字段（zod .nullish() 不生效）：显式传 null 让键留在 JSON 里。
@@ -615,7 +595,7 @@ function createStore<T>(initial: T) {
 }
 
 /** Selected view inside the store; detail navigation is local to the app. */
-export type StoreViewKey = 'discover' | 'certified' | 'modpack' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings' | 'quota';
+export type StoreViewKey = 'discover' | 'certified' | 'modpack' | 'wiki' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings' | 'quota';
 export const viewStore = createStore<StoreViewKey>('discover');
 export const setView = (view: StoreViewKey) => viewStore.set(view);
 

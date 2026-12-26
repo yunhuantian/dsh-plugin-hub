@@ -116,24 +116,6 @@ export declare class PluginStoreService extends TypertRemoteService {
     wiki(packageName: string): Promise<Record<string, unknown>>;
     /** Daily npm download counts for the last 90 days (6h cache). */
     private npmDownloadTrend;
-    /** Skill discovery dirs in $DSH_HOME (user-level, available in every project's conversation). */
-    private skillHomeDirs;
-    private installedSkills;
-    /** All collected skills with installed state. */
-    skillList(filters?: {
-        query?: string | null;
-        category?: string | null;
-        platform?: string | null;
-        limit?: number | null;
-    }): Promise<Record<string, unknown>>;
-    /** Full SKILL.md content for the detail view. */
-    skillDetail(id: string): Promise<Record<string, unknown>>;
-    /** Install a skill: copy SKILL.md (+ small sibling files) into $DSH_HOME/skills/<name>/. */
-    skillInstall(id: string, actorRaw: string): Promise<Record<string, unknown>>;
-    /** Remove an installed skill directory. */
-    skillUninstall(name: string, actorRaw: string): Promise<Record<string, unknown>>;
-    /** Locally installed skills (from $DSH_HOME/skills + ~/.agents/skills). */
-    skillInstalled(): Promise<Array<Record<string, unknown>>>;
     /** 额度分配一览：每条带上「按现价估算」的已花 / 剩余 / 状态。 */
     quotaList(): Promise<Record<string, unknown>>;
     /** 可选会话清单（额度分配的选择器数据）：全部有 token 数据的会话。 */
@@ -146,7 +128,6 @@ export declare class PluginStoreService extends TypertRemoteService {
     bench(packageName: string): Promise<Record<string, unknown>>;
     /** 在 dsh 内触发「立即跑分」：调用 dsh-bench CLI 现场跑 Mock（零 token）。 */
     benchRun(packageName: string, mode?: 'mock' | 'e2e'): Promise<Record<string, unknown>>;
-    private skillSiblings;
     /**
      * 注册表里的全部来源。`kind` 由调用方过滤（0 列表 / 1 整合包）：
      * 商店两区只看 kind=0，整合包页只看 kind=1。

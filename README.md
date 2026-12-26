@@ -1,13 +1,13 @@
 # dsh-plugin-hub — DSH 插件商店
 
 > DeepSeek Harness 里的图形化插件商店，嵌在**官方「插件」页**里：自动识别、认证列表、
-> 整合包、一键安装、健康度、发布与审计。一个 npm 包带 **20 个可单独开关的内部插件**，
-> 另随包预置 16 个离线条目，装好即有内容。
+> 整合包、一键安装、健康度、发布与审计。一个 npm 包带 **19 个可单独开关的内部插件**。
 >
-> 商店自己的认证索引同时以**官方 format 1** 发布（当前 121 条），可以直接配进
+> 商店自己的认证索引同时以**官方 format 1** 发布（当前 343 条，见
+> [dsh-plugin-registry](https://github.com/yunhuantian/dsh-plugin-registry)），可以直接配进
 > 官方「插件 → 发现」页。
 
-支持 **DSH `0.1.x` 与 `0.2.x`** 两条版本线 · MIT · 当前 **0.2.9**（2026-11-09）
+支持 **DSH `0.3.x`**（并向下兼容 `0.2.x`）· MIT · 当前 **0.3.0**（2026-12-26）
 
 ---
 
@@ -21,7 +21,8 @@
 | 外部目录同步 | 元数据 `external_sync` | **默认关**（Blue-Whale 等外部仓库） | 写 `external_sync=1` 后再同步 |
 | 信任徽章同步 | — | **已移除**（0.2.6 起 `trust` 子插件并入质量门禁） | 无需恢复 |
 | 更新日志生成 | `changelog` | 默认关 | 「内置扩展」里打开 |
-| 技能商店 | `skill-store` | 默认关 | 「内置扩展」里打开 |
+| 技能商店 | — | **已移除**（0.3.0 起 DSH 官方内置 `dsh-skill` 技能系统） | 用官方技能系统 |
+| 预置插件目录 | — | **已移除**（0.3.0 起官方 Discover 页由 market-index 驱动） | 无需恢复 |
 | 诊断报告导出 | `diagnostics` | 插件默认关，但**导出入口常驻**「内置扩展」页 | 需要时直接点导出（走 Remote，不依赖该插件开关） |
 
 两件事值得单独说明：
@@ -90,11 +91,11 @@ profile 依赖与 bundles、patch 覆盖了哪些行、本地文件大小与 WAL
 
 ---
 
-## 一个包，20 个内部插件
+## 一个包，19 个内部插件
 
 0.2 起 hub 的组织方式与 DSH 本体一致 —— `@deepseek-ai/dsh` 是一个包，内部装着 60+ 个
-`dsh-*` 条目；hub 同样**一次发布、一次安装**，内部由 **20 个可单独开关**的插件组成，
-每个都在 DSH 的「设置 → 插件」清单页里各占一行（共 21 行：本体 + 20）。
+`dsh-*` 条目；hub 同样**一次发布、一次安装**，内部由 **19 个可单独开关**的插件组成，
+每个都在 DSH 的「设置 → 插件」清单页里各占一行（共 20 行：本体 + 19）。
 
 ### 基础内核 Foundation
 
@@ -104,7 +105,6 @@ profile 依赖与 bundles、patch 覆盖了哪些行、本地文件大小与 WAL
 | `hub-ext-store-db` | 商店数据库 / Store Database | `pluginStoreDb` | 开 |
 | `hub-ext-github` | GitHub 通道 / GitHub Channel | `pluginGithub` | 开 |
 | `hub-ext-npm-probe` | npm 可用性探测 / npm Probe | `pluginNpmProbe` | 开 |
-| `hub-ext-seed-catalog` | 预置插件目录 / Seed Catalog | `pluginSeedCatalog` | 开 |
 | `hub-ext-registry` | 索引同步 / Registry Sync | `pluginRegistry` | 开 |
 | `hub-ext-installer` | 安装引擎 / Install Engine | `pluginInstaller` | 开 |
 
@@ -135,7 +135,7 @@ profile 依赖与 bundles、patch 覆盖了哪些行、本地文件大小与 WAL
 | `hub-ext-update-check` | 版本更新检测 / Update Check | `pluginUpdateCheck` | 开 |
 | `hub-ext-dependency-graph` | 依赖影响图谱 / Dependency Graph | `pluginDepGraph` | 开 |
 | `hub-ext-baike` | 插件百科 / Plugin Wiki | `pluginWiki` | **关** |
-| `hub-ext-skill-store` | 技能商店 / Skill Store | `skillStore` | **关** |
+| `hub-ext-quota` | 额度分配 / Quota | 工具 `quota_status` | 开 |
 
 ### 运维 Operations
 
@@ -151,7 +151,7 @@ profile 依赖与 bundles、patch 覆盖了哪些行、本地文件大小与 WAL
 
 ```
 用户关掉「商店数据库」
-  └─→ registry / installer / npm-probe / seed-catalog / update-check / dependency-graph / baike
+  └─→ registry / installer / npm-probe / update-check / dependency-graph / baike
        全部上报「依赖阻塞」并**主动让位**（不提供服务、不注册 UI、不报错）
   └─→ 把「商店数据库」再打开，整条链自动恢复
 ```
@@ -161,28 +161,8 @@ profile 依赖与 bundles、patch 覆盖了哪些行、本地文件大小与 WAL
 干净的「阻塞」状态，随时可逆。
 
 **为什么把实用插件直接装进包里**：插件越多，逐个下载、逐个安装的链路越长（网络、限频、
-版本错配、装到一半失败）。内置之后，装一次 hub 就有 20 个能力可用，
-仓库里也不必再维护 20 个独立包与 20 套发布流程。
-
-### 离线预置目录（避免"空白商店"）
-
-商店内容正常来自 GitHub 镜像同步（几百个仓库、几百次请求、几分钟）。新装用户在同步
-跑完之前看到的是空白。`hub-ext-seed-catalog` 把 **16 个公认实用的插件**写进包里，
-装好立刻可见、可看详情、可安装：
-
-| 方向 | 预置插件 |
-|---|---|
-| 视觉 | `@liustack/modlens`、`@anionex/dsh-vision-toolkit` |
-| 界面 | `dsh-better-sidebar`、`@deepseek-harness-tui/dsh-tui`、`@deepseek-ai/dsh-client-ui-aqua`、`dsh-reasoning-effort` |
-| 记忆 | `@mnemon-dev/dsh-mnemon` |
-| 输入与开发 | `dsh-at-file`、`dsh-open-in-vscode`、`@omdsh-dev/dsh-genui` |
-| 成本与上下文 | `dsh-cost-meter`、`dsh-context` |
-| 效率 | `dsh-notification`、`dsh-skill-viewer` |
-| 商店同类 | `dshmarket`、`dsh-web-plugin-manager` |
-
-写入规则是**只插不覆盖**：某个包一旦被真实同步写入过，预置就绝不覆盖它
-（真数据有 README、版本历史、issues）。目录版本用日期，升级后下次启动自动刷新自己的行。
-列表里这类条目标「预置」徽章。
+版本错配、装到一半失败）。内置之后，装一次 hub 就有 19 个能力可用，
+仓库里也不必再维护 19 个独立包与 19 套发布流程。
 
 ### 两级开关
 
@@ -190,7 +170,7 @@ profile 依赖与 bundles、patch 覆盖了哪些行、本地文件大小与 WAL
 2. **日常级**：侧栏「插件」→ 插件商店 →「内置扩展」，按分组管理，写本机
    `storages/plugin-store/plugins.json`，**重启 dsh 后生效**。
 
-> ⚠️ 默认关闭的四个插件（changelog / baike / skill-store / diagnostics）在 patch 里
+> ⚠️ 默认关闭的三个插件（changelog / baike / diagnostics）在 patch 里
 > **不写** `disabled: true`：写了 loader 就不会加载它们，模块也就没机会读设置页的开关，
 > 表现为"打开了没反应"。默认关闭一律由模块自己让位实现，开关才可逆。
 
@@ -244,7 +224,7 @@ OpenAI / Anthropic / Google / Qwen / 智谱 / Moonshot 的价格一并内置。
 ### 运维：翻车了能回来
 - **备份与回滚**：`VACUUM INTO` 导出一致性数据库副本 + 插件开关 + profile 清单，
   只留最近 10 个；回滚前先把当前状态另存，因此回滚本身也可回滚。
-- **诊断报告导出**（默认关）：环境 + 20 个内建插件状态 + profile 依赖 + 索引统计 +
+- **诊断报告导出**（默认关）：环境 + 19 个内建插件状态 + profile 依赖 + 索引统计 +
   最近审计，打包成 Markdown，不含任何令牌明文。
 
 ### 插件百科（默认关，当前停用）
@@ -392,13 +372,13 @@ dsh-plugin-hub（一个 npm 包，单仓五区）
 ├─ packages/hub-score/      跑分：computeHealth 纯算法
 ├─ packages/hub-wiki/       百科
 ├─ packages/hub-market-index/  DPMIDX v2/v3 索引格式（零依赖，第三方可直接 import）
-├─ cordis.patch.yml         一次插入 21 行：本体 + 20 个内建插件
+├─ cordis.patch.yml         一次插入 20 行：本体 + 19 个内建插件
 ├─ lib/                     分发产物（build 生成）
-├─ market-index.json        官方 format 1 索引（121 条认证条目）
+├─ market-index.json        官方 format 1 索引（343 条认证条目，见 dsh-plugin-registry）
 └─ docs/                    格式规范、组包教程、整合包设计
 ```
 
-- **Host**：`PluginStoreService` 以 Typert Remote（`pluginStore`）暴露 20+ 个远程方法；
+- **Host**：`PluginStoreService` 以 Typert Remote（`pluginStore`）暴露 49 个远程方法；
   `node:sqlite` 持久化；`installer.ts` 走 pnpm 安装并改写 profile 补丁。
 - **依赖与开关的耦合面**：只有两个状态文件 ——
   `storages/plugin-store/plugins.json`（开关）与 `plugins-status.json`（运行状态）。
@@ -458,14 +438,13 @@ npm run check:contract # 契约往返自检：host 返回体 ⨯ zod 契约（�
 packages/
   hub/src/
     contracts/
-      remote.ts           # zod v4 wire 契约（TYPERT_REMOTE / TYPERT），20+ 个 Remote
+      remote.ts           # zod v4 wire 契约（TYPERT_REMOTE / TYPERT），49 个 Remote
       pricing.ts          # 版本化价格表（带生效日期）+ 费用计算（host/client 共用）
     host/
       index.ts            # PluginStoreService（Remote + 定时同步 + 内建插件开关）
-      plugins-state.ts    # 20 个内建插件的名册 + 依赖判定 + 开关/状态文件
+      plugins-state.ts    # 19 个内建插件的名册 + 依赖判定 + 开关/状态文件
       store-db.ts         # SQLite（镜像缓存 / 评分 / 审计 / 依赖边 / 认证）
       list-sources.ts     # 资源清单注册 + 来源刷新（数据与代码分离）
-      seed-catalog.ts     # 离线预置插件目录（16 个，只插不覆盖）
       github.ts           # GitHub 搜索 + 镜像同步（并发池）
       installer.ts        # 安装 / 卸载 + profile 补丁
       quality-gate.ts     # 质量门
@@ -477,7 +456,7 @@ packages/
       update-check.ts     # 已装版本 vs 上游最新
       backup.ts           # 快照 / 回滚（VACUUM INTO）
       diagnostics.ts      # 诊断报告生成
-    extensions/           # 20 个内建插件的 host 半边（各为一个独立 cordis 条目）
+    extensions/           # 19 个内建插件的 host 半边（各为一个独立 cordis 条目）
       _runtime.ts         # activate()：开关 + 依赖判定 + 状态上报的唯一实现
     client/
       index.tsx           # 核心 UI 注册（官方「插件」页条目 / 字典 / 内建插件 UI 挂载）
@@ -522,6 +501,7 @@ docs/
 | 2026-10-28 | 0.2.7 | 顶部标签外壳、百科门控补全、官方发现页接入（121 条） |
 | 2026-10-31 | 0.2.8 | 诊断报告做完整、花费对模型可见（`usage_report` + 系统提示）、窄容器横向溢出修复 |
 | 2026-11-09 | 0.2.9 | 修「装不上」（#12/#15）、`usage_report` schema 非法、用量页空白、技能商店 0 条（#13） |
+| 2026-12-26 | 0.3.0 | 适配 DSH 0.3.0-rc.5；新增「额度分配」（quota）；移除被官方覆盖的 skill-store 与 seed-catalog |
 
 > `0.1.2` 从未发布，版本号直接跳过。
 
@@ -539,6 +519,21 @@ npm pack dsh-plugin-hub@0.1.8                    # 下下来解开
 `lib/` 里是当时的真实产物。0.1.x 的日志记得最细，可以当编年史看。
 
 ---
+
+### 0.3.0（2026-12-26）
+
+适配 DSH **0.3.0-rc.5** 并收敛功能边界：官方已内置的部分不再重复维护。
+
+| 变化 | 说明 |
+|---|---|
+| 适配 0.3.0-rc.5 | 143 个槽位全部在位、7 个 external 种子模块有效、`react` 由 `dsh-client-ui-react` 的 `provides` 映射提供；网关实参与 `tools.register` 机制未变，产品代码无需改动 |
+| 新增「额度分配」`quota` | 给指定会话分配美元预算；agent 通过 `quota_status` 工具与系统提示自知「额度 / 已花 / 剩余」，不做强制拦截。当前会话用精确账本（当时价），跨会话读投影缓存按现价估算 |
+| 移除 `skill-store` | DSH 0.3.0 官方内置 `dsh-skill` / `dsh-skill-filesystem` / `dsh-client-ui-skill`，技能商店的 host Remote、同步、client 视图与词条一并删除 |
+| 移除 `seed-catalog` | 官方 Discover 页已由 `market-index.json` 驱动，离线预置目录不再需要 |
+| 契约检查镜像按宿主版本隔离 | 修复升级后旧 `dsh-error` 残留导致 0.3.0 下检查崩溃的问题 |
+
+子插件 **21 → 19**（patch 22 行 → 20 行），Remote **54 → 49**，工具 schema 2 个。
+验证：`typecheck` / `build` / `check:contract` 全过，host/client smoke 与 quota UI 冒烟 12/12。
 
 ### 0.2.9（2026-11-09）
 

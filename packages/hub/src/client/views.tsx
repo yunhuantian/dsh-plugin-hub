@@ -2076,191 +2076,6 @@ function WikiExplorer({ api, onOpen, t }: { api: RemoteApi; onOpen: (name: strin
 
 // ---- Skill Store -------------------------------------------------------------
 
-type SkillSummary = { id: string; name: string; description: string; descriptionZh: string; version: string; author: string; repoFullName: string; categories: string[]; platform: string; installed: boolean };
-type SkillDetail = SkillSummary & { skillPath: string; content: string; installedDir: string | null };
-
-function SkillStore({ api, t }: { api: RemoteApi; t: (k: string) => string }): ReactNode {
-  const [list, setList] = useState<{ total: number; items: SkillSummary[] } | null>(null);
-  const [query, setQuery] = useState('');
-  const [debounced, setDebounced] = useState('');
-  const [category, setCategory] = useState<string>('all');
-  const [platform, setPlatform] = useState<string>('all');
-  const [selected, setSelected] = useState<SkillDetail | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebounced(query), 250);
-    return () => window.clearTimeout(id);
-  }, [query]);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await api.skillList({ query: debounced || null, category: category === 'all' ? null : category, platform: platform === 'all' ? null : platform });
-      setList(r);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  }, [api, debounced, category, platform]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const openDetail = async (id: string) => {
-    try {
-      setSelected(await api.skillDetail(id));
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  const doInstall = async (id: string) => {
-    setBusy(id);
-    try {
-      const r = await api.skillInstall(id, getActor());
-      if (!r.ok) setError(r.message);
-      void load();
-      if (selected) setSelected(await api.skillDetail(id));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const doUninstall = async (name: string) => {
-    setBusy(name);
-    try {
-      const r = await api.skillUninstall(name, getActor());
-      if (!r.ok) setError(r.message);
-      void load();
-      if (selected) setSelected(await api.skillDetail(selected.id));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const copy = async (s: string) => {
-    try {
-      await navigator.clipboard.writeText(s);
-      setCopied(s);
-      window.setTimeout(() => setCopied(null), 1500);
-    } catch { /* clipboard unavailable */ }
-  };
-
-  return (
-    <div className="dps-view">
-      <div className="dps-scaffold-hero">
-        <div className="dps-scaffold-hero-icon"><IconCordisPlugin size={26} /></div>
-        <div>
-          <h3 className="dps-scaffold-title">{t('skill.title')}</h3>
-          <p className="dps-scaffold-desc">{t('skill.desc')}</p>
-        </div>
-      </div>
-
-      {selected ? (
-        <>
-          <button type="button" className="dps-btn dps-btn-back" onClick={() => setSelected(null)}>← {t('skill.back')}</button>
-          <div className="dps-wiki-head">
-            <div>
-              <div className="dps-wiki-name">{selected.name}
-                {selected.version && <span className="dps-muted-sm"> v{selected.version}</span>}
-                <span className="dps-muted-sm"> @{selected.author}</span>
-                <span className={`dps-badge dps-badge-${selected.platform === 'dsh' ? 'update' : 'unreviewed'}`}>{selected.platform === 'dsh' ? t('skill.platformDsh') : t('skill.platformGeneral')}</span>
-                {selected.categories.map((c) => <span key={c} className={`dps-badge dps-badge-${c}`}>{t(`category.${c}`) ?? CATEGORY_LABEL[c] ?? c}</span>)}
-              </div>
-              <p className="dps-wiki-desc">{selected.descriptionZh || selected.description || '—'}</p>
-            </div>
-            {selected.installed
-              ? <button type="button" className="dps-btn dps-btn-danger" disabled={busy !== null} onClick={() => void doUninstall(selected.name)}>{busy === selected.name ? t('action.processing') : t('skill.uninstall')}</button>
-              : <button type="button" className="dps-btn dps-btn-primary" disabled={busy !== null} onClick={() => void doInstall(selected.id)}>{busy === selected.id ? t('action.processing') : t('skill.install')}</button>}
-          </div>
-
-          <div className="dps-security-warning" style={{ marginBottom: 12 }}>
-            <p>{t('skill.howToUse')}</p>
-            <div className="dps-cmd">
-              <code className="dps-cmd-code">{t('skill.howToUseCmd')}</code>
-              <button type="button" className="dps-icon-btn" onClick={() => copy(t('skill.howToUseCmd'))} aria-label={t('scaffold.copyAria')} title={t('scaffold.copy')}>
-                {copied === t('skill.howToUseCmd') ? '✓' : t('scaffold.copy')}
-              </button>
-            </div>
-          </div>
-
-          <div className="dps-wiki-facts" style={{ marginBottom: 10 }}>
-            <span className="dps-muted-sm">{t('skill.source')} {selected.repoFullName}</span>
-            <span className="dps-dot">·</span>
-            <span className="dps-muted-sm">{t('skill.path')} {selected.skillPath || 'SKILL.md'}</span>
-            {selected.installedDir && <><span className="dps-dot">·</span><span className="dps-muted-sm">{selected.installedDir}</span></>}
-          </div>
-
-          <div className="dps-section">
-            <h4 className="dps-section-title">{t('skill.content')}</h4>
-            <div className="dps-wiki-markdown dps-skill-content"><Markdown text={selected.content} /></div>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="dps-toolbar">
-            <input className="dps-input dps-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('skill.searchPlaceholder')} />
-            {list && <span className="dps-muted-sm">{t('skill.total')} {list.total}</span>}
-          </div>
-
-          <div className="dps-filter-row">
-            {CATEGORY_META.map((c) => (
-              <button key={c.key} type="button" className={`dps-chip${category === c.key ? ' active' : ''}`} onClick={() => setCategory(c.key)}>
-                {t(c.labelKey)}
-              </button>
-            ))}
-            <span className="dps-filter-sep" />
-            <button type="button" className={`dps-chip${platform === 'all' ? ' active' : ''}`} onClick={() => setPlatform('all')}>{t('skill.platformAll')}</button>
-            <button type="button" className={`dps-chip${platform === 'dsh' ? ' active' : ''}`} onClick={() => setPlatform('dsh')}>{t('skill.platformDsh')}</button>
-            <button type="button" className={`dps-chip${platform === 'general' ? ' active' : ''}`} onClick={() => setPlatform('general')}>{t('skill.platformGeneral')}</button>
-          </div>
-
-          {list === null && !error ? (
-            <div className="dps-empty">{t('skill.loading')}</div>
-          ) : error ? (
-            <ErrorBanner error={error} onDismiss={() => setError(null)} t={t} />
-          ) : list && list.items.length === 0 ? (
-            <div className="dps-empty"><p>{t('skill.empty')}</p><p className="dps-muted-sm">{t('skill.emptyHint')}</p></div>
-          ) : (
-            <div className="dps-h-list">
-              {list?.items.map((s) => (
-                <div key={s.id} className="dps-h-row" role="button" tabIndex={0} onClick={() => void openDetail(s.id)} onKeyDown={(e) => { if (e.key === 'Enter') void openDetail(s.id); }}>
-                  <div className="dps-h-row-main">
-                    <div className="dps-h-row-name">
-                      {s.name}
-                      {s.version && <span className="dps-muted-sm"> v{s.version}</span>}
-                      <span className="dps-muted-sm"> @{s.author}</span>
-                      <span className={`dps-badge dps-badge-${s.platform === 'dsh' ? 'update' : 'unreviewed'}`}>{s.platform === 'dsh' ? t('skill.platformDsh') : t('skill.platformGeneral')}</span>
-                      {s.installed && <span className="dps-badge dps-badge-npm">{t('skill.installed')}</span>}
-                    </div>
-                    {s.description && <div className="dps-h-row-meta"><span className="dps-muted-sm">{s.description.slice(0, 110)}</span></div>}
-                  </div>
-                  <button
-                    type="button"
-                    className={`dps-btn${s.installed ? ' dps-btn-danger' : ' dps-btn-primary'}`}
-                    disabled={busy !== null}
-                    onClick={(e) => { e.stopPropagation(); void (s.installed ? doUninstall(s.name) : doInstall(s.id)); }}
-                  >
-                    {busy === (s.installed ? s.name : s.id) ? t('action.processing') : s.installed ? t('skill.uninstall') : t('skill.install')}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-// ---- Scaffold ----------------------------------------------------------------
-
 function Scaffold({ api, t }: { api: RemoteApi; t: (k: string) => string }): ReactNode {
   const [info, setInfo] = useState<Awaited<ReturnType<RemoteApi['scaffold']>> | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -2486,7 +2301,7 @@ function QuotaView({ api, t }: { api: RemoteApi; t: (k: string) => string }): Re
 
 // ---- view switcher (used by StoreApp) ----------------------------------------
 
-export type StoreView = 'discover' | 'certified' | 'modpack' | 'wiki' | 'skill' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings' | 'quota';
+export type StoreView = 'discover' | 'certified' | 'modpack' | 'wiki' | 'installed' | 'publish' | 'health' | 'scaffold' | 'audit' | 'extensions' | 'settings' | 'quota';
 
 export function StoreViewBody({ view, api, onOpen, onChanged, t }: { view: StoreView; api: RemoteApi; onOpen: (name: string) => void; onChanged: () => void; t: (key: string) => string }): ReactNode {
   switch (view) {
@@ -2503,7 +2318,6 @@ export function StoreViewBody({ view, api, onOpen, onChanged, t }: { view: Store
     case 'certified': return <CertifiedZone api={api} t={t} onChanged={onChanged} onOpenPlugin={onOpen} />;
     case 'modpack': return <ModpackZone api={api} t={t} onChanged={onChanged} onOpenPlugin={onOpen} />;
     case 'wiki': return <WikiExplorer api={api} onOpen={onOpen} t={t} />;
-    case 'skill': return <SkillStore api={api} t={t} />;
     case 'installed': return <Installed api={api} onOpen={onOpen} t={t} />;
     case 'quota': return <QuotaView api={api} t={t} />;
     case 'publish': return <PublishView api={api} t={t} />;

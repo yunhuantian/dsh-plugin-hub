@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-hub",
-  "version": "0.2.9",
+  "version": "0.3.0",
   "description": "Plugin Hub for DeepSeek Harness (DSH): a graphical app-store inside the Harness Web UI — browse, search, and one-click install GitHub dsh-plugins, with local ratings, dependency impact graphs, audit logging, and a development scaffold",
   "keywords": [
     "deepseek-harness",
@@ -54,10 +54,6 @@
     "./extensions/npm-probe": {
       "types": "./lib/hub/src/extensions/npm-probe.d.ts",
       "default": "./lib/hub/src/extensions/npm-probe.js"
-    },
-    "./extensions/seed-catalog": {
-      "types": "./lib/hub/src/extensions/seed-catalog.d.ts",
-      "default": "./lib/hub/src/extensions/seed-catalog.js"
     },
     "./extensions/registry": {
       "types": "./lib/hub/src/extensions/registry.d.ts",
@@ -114,10 +110,6 @@
     "./extensions/baike": {
       "types": "./lib/hub-wiki/src/index.d.ts",
       "default": "./lib/hub-wiki/src/index.js"
-    },
-    "./extensions/skill-store": {
-      "types": "./lib/hub/src/extensions/skill-store.d.ts",
-      "default": "./lib/hub/src/extensions/skill-store.js"
     },
     "./extensions/backup": {
       "types": "./lib/hub/src/extensions/backup.d.ts",
@@ -196,13 +188,13 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
     "@deepseek-ai/cordis-plugin-loader": ">=1.0.2 <2.0.0",
-    "@deepseek-ai/dsh-api-gateway": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1",
-    "@deepseek-ai/dsh-client-locale": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1",
-    "@deepseek-ai/dsh-client-ui-settings": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1",
-    "@deepseek-ai/dsh-client-ui-settings-general": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1",
-    "@deepseek-ai/dsh-client-ui-sidebar": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1",
-    "@deepseek-ai/dsh-client-ui-slots": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1",
-    "@deepseek-ai/dsh-typert-protocol": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1",
+    "@deepseek-ai/dsh-api-gateway": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-locale": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-ui-settings": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-ui-settings-general": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-ui-sidebar": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-ui-slots": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.3.0-rc.5",
+    "@deepseek-ai/dsh-typert-protocol": "^0.1.0-rc.6 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.3.0-rc.5",
     "react": ">=18.2.0 <20.0.0"
   }
 }

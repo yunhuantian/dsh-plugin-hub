@@ -474,7 +474,6 @@
 .dps-wiki-install-summary .dps-muted-sm { font-weight: 400; }
 .dps-wiki-install-body { padding: 0 12px 10px; }
 .dps-btn-back { margin-bottom: 10px; }
-.dps-skill-content { max-height: 520px; overflow: auto; }
 .dps-filter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
 .dps-filter-sep { width: 1px; height: 18px; background: var(--dsw-alias-divider-color, rgba(128,128,128,.25)); margin: 0 4px; }
 .dps-wiki-markdown h1, .dps-wiki-markdown h2, .dps-wiki-markdown h3, .dps-wiki-markdown h4 { margin: 10px 0 4px; font-size: 14px; }
