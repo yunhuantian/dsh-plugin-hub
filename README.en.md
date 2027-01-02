@@ -7,7 +7,7 @@
 > The same certification data is also published as an **official format 1** index
 > (343 entries today, see dsh-plugin-registry) that can be wired into the official *Plugins → Discover* page.
 
-Built for **DSH `0.3.x`** (backward compatible with `0.2.x`) · MIT · current **0.3.0** (2026-12-26)
+Built for **DSH `0.4.x`** (backward compatible with `0.3.x` / `0.2.x`) · MIT · current **0.4.0** (2027-01-02)
 
 ---
 
@@ -511,6 +511,7 @@ detailed entries.
 | 2026-10-31 | 0.2.8 | Complete diagnostics report, cost visible to the model (`usage_report` + system prompt), narrow-container overflow fix |
 | 2026-11-09 | 0.2.9 | Fix "won't install" (#12/#15), invalid `usage_report` schema, blank usage tab, skill store 0 entries (#13) |
 | 2026-12-26 | 0.3.0 | Adapt to DSH 0.3.0-rc.5, add quota allocation, remove `skill-store` & `seed-catalog` (now covered by DSH core) |
+| 2027-01-02 | 0.4.0 | Adapt to DSH 0.4.0-rc.2 (peer range allows 0.4; verified Typert/slots/gateway compatibility, no product code changes needed) |
 
 > `0.1.2` was never published; the number was skipped.
 
